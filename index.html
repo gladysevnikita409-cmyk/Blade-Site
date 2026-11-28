@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLADESTATE — RAGE:MP Extraction Shooter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bg: '#070709',
+            panel: '#100c0e',
+            panelLight: '#181115',
+            border: '#2c181d',
+            crimson: '#dc2626',
+            crimsonBright: '#ef4444',
+            crimsonDark: '#7f1d1d',
+            success: '#10b981',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #070709;
+      color: #f3f4f6;
+      background-image:
+        radial-gradient(circle at 82% 8%, rgba(220, 38, 38, 0.12), transparent 36%),
+        radial-gradient(circle at 15% 85%, rgba(127, 29, 29, 0.14), transparent 40%),
+        linear-gradient(to right, rgba(239, 68, 68, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(239, 68, 68, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+    }
+
+    .blade-card {
+      background: rgba(16, 12, 14, 0.94);
+      border: 1px solid #2c181d;
+      position: relative;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .blade-card:hover {
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .blade-card::before {
+      content: '';
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 12px;
+      height: 12px;
+      border-top: 2px solid #ef4444;
+      border-left: 2px solid #ef4444;
+    }
+
+    .blade-card::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid rgba(239, 68, 68, 0.45);
+      border-right: 2px solid rgba(239, 68, 68, 0.45);
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      background: #231317;
+      height: 6px;
+      border-radius: 2px;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 18px;
+      width: 18px;
+      background: #ef4444;
+      cursor: pointer;
+      border: 2px solid #070709;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-red-600 selection:text-white">
+
+  <!-- ШАПКА -->
+  <header class="border-b border-border bg-bg/90 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <!-- Логотип BladeState -->
+      <button type="button" onclick="switchTab('home')" class="flex items-center gap-3 text-left group">
+        <div class="w-9 h-9 bg-red-600 group-hover:bg-red-500 text-white font-mono font-extrabold flex items-center justify-center text-sm tracking-tighter transition shadow-lg shadow-red-950/60">
+          BS
+        </div>
+        <div>
+          <div class="font-extrabold tracking-widest text-white text-sm sm:text-base">
+            BLADE<span class="text-red-500">STATE</span>
+          </div>
+          <div class="text-[10px] font-mono text-red-300/70 uppercase tracking-widest">
+            RAGE:MP EXTRACTION
+          </div>
+        </div>
+      </button>
+
+      <!-- Навигация -->
+      <nav class="hidden md:flex items-center gap-1 bg-panel p-1 border border-border">
+        <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-btn px-4 py-1.5 text-xs font-mono uppercase tracking-wider bg-red-600 text-white font-bold transition cursor-pointer">
+          01 // Брифинг
+        </button>
+        <button type="button" onclick="switchTab('cabinet')" id="nav-cabinet" class="nav-btn px-4 py-1.5 text-xs font-mono uppercase tracking-wider text-gray-400 hover:text-white transition cursor-pointer">
+          02 // Кабинет и DP
+        </button>
+        <button type="button" onclick="switchTab('shop')" id="nav-shop" class="nav-btn px-4 py-1.5 text-xs font-mono uppercase tracking-wider text-gray-400 hover:text-white transition cursor-pointer">
+          03 // Магазин
+        </button>
+      </nav>
+
+      <!-- Онлайн и баланс DP -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button type="button" onclick="copyServerIp()" title="Скопировать IP сервера" class="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-panel hover:bg-panelLight border border-border font-mono text-xs transition cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+          <span class="text-gray-400">ONLINE:</span>
+          <span id="server-online" class="text-white font-bold">342/500</span>
+        </button>
+
+        <button type="button" onclick="switchTab('cabinet')" class="flex items-center gap-2 px-3 py-1.5 bg-red-600/15 hover:bg-red-600/25 border border-red-500/50 transition cursor-pointer">
+          <span class="hidden sm:inline text-xs font-mono text-gray-300">DP:</span>
+          <span id="header-dp" class="font-mono font-bold text-red-400 text-sm">1 250 DP</span>
+          <span class="px-1.5 py-0.5 bg-red-600 text-white font-mono text-[10px] font-bold">+</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Мобильная навигация -->
+    <div class="flex md:hidden border-t border-border bg-panel">
+      <button type="button" onclick="switchTab('home')" id="mob-home" class="mob-btn flex-1 py-2.5 text-[11px] font-mono uppercase text-center border-r border-border bg-red-600 text-white font-bold">
+        Брифинг
+      </button>
+      <button type="button" onclick="switchTab('cabinet')" id="mob-cabinet" class="mob-btn flex-1 py-2.5 text-[11px] font-mono uppercase text-center border-r border-border text-gray-300">
+        Кабинет / DP
+      </button>
+      <button type="button" onclick="switchTab('shop')" id="mob-shop" class="mob-btn flex-1 py-2.5 text-[11px] font-mono uppercase text-center text-gray-300">
+        Магазин
+      </button>
+    </div>
+  </header>
+
+  <!-- ОСНОВНОЙ КОНТЕНТ -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
+
+    <!-- ==================== ВКЛАДКА 1: ГЛАВНАЯ ==================== -->
+    <section id="tab-home" class="space-y-10">
+      <div class="blade-card p-6 sm:p-10 lg:p-12 overflow-hidden">
+        <div class="max-w-2xl space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 bg-red-600/15 border border-red-500/40 text-red-400 font-mono text-xs uppercase tracking-widest">
+            <span>●</span> BLADESTATE // КРАСНЫЙ СЕКТОР АКТИВЕН
+          </div>
+
+          <h1 class="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
+            ЗАШЁЛ В ЗОНУ. ЗАБРАЛ КРОВЬ И ЛУТ. <span class="text-red-500">ВЫШЕЛ ЖИВЫМ.</span>
+          </h1>
+
+          <p class="text-gray-400 text-sm sm:text-base leading-relaxed">
+            <strong class="text-white">BladeState</strong> — жёсткий Extraction Shooter на <strong class="text-white">RAGE:MP</strong>.
+            Заходи в опасные районы с ценным снаряжением, выполняй контракты, отбивай точки эвакуации у других отрядов и развивай личный схрон.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <a href="rage://v/connect?ip=play.bladestate.ru:22005" onclick="handleConnectClick()" class="px-6 py-3.5 bg-red-600 hover:bg-red-500 text-white font-mono font-bold text-sm uppercase tracking-wider transition flex items-center gap-2 shadow-lg shadow-red-950/70">
+              <span>▶ ИГРАТЬ НА BLADESTATE</span>
+            </a>
+
+            <button type="button" onclick="copyServerIp()" class="px-5 py-3.5 bg-panelLight hover:bg-border border border-border text-gray-200 font-mono text-xs sm:text-sm uppercase tracking-wider transition cursor-pointer">
+              КОПИРОВАТЬ IP
+            </button>
+
+            <button type="button" onclick="switchTab('cabinet')" class="px-5 py-3.5 bg-transparent hover:bg-red-600/10 border border-red-500/40 text-red-400 font-mono text-xs sm:text-sm uppercase tracking-wider transition cursor-pointer">
+              ПОПОЛНИТЬ DP
+            </button>
+          </div>
+
+          <div class="pt-3 flex flex-wrap items-center gap-4 text-xs font-mono text-gray-500">
+            <span>АДРЕС: <button type="button" onclick="copyServerIp()" class="text-red-300 hover:underline cursor-pointer">play.bladestate.ru:22005</button></span>
+            <span>•</span>
+            <span>ПЛАТФОРМА: <span class="text-gray-300">RAGE:MP 1.1</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Карточки механик -->
+      <div class="grid md:grid-cols-3 gap-5">
+        <div class="blade-card p-6 space-y-2">
+          <div class="font-mono text-xs text-red-500">01 // СХРОН И СНАРЯЖЕНИЕ</div>
+          <h3 class="text-lg font-bold text-white">Высокие ставки в каждом рейде</h3>
+          <p class="text-sm text-gray-400">Оружие, модули, бронеплиты и редкие ключи хранятся в убежище. Любая ошибка в бою стоит всего снаряжения в рейде.</p>
+        </div>
+        <div class="blade-card p-6 space-y-2">
+          <div class="font-mono text-xs text-red-500">02 // КОНТРАКТЫ И ОХОТА</div>
+          <h3 class="text-lg font-bold text-white">Горячие зоны и стычки</h3>
+          <p class="text-sm text-gray-400">Сражайся за ящики снабжения, патрули и ценные артефакты под постоянным давлением других игроков.</p>
+        </div>
+        <div class="blade-card p-6 space-y-2">
+          <div class="font-mono text-xs text-red-500">03 // ТОЧКА ЭВАКУАЦИИ</div>
+          <h3 class="text-lg font-bold text-white">Удержи выход до конца</h3>
+          <p class="text-sm text-gray-400">Сигнальный дым и сирены привлекают врагов. Продержись до эвакуации, чтобы закрепить лут и опыт.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ВКЛАДКА 2: ЛИЧНЫЙ КАБИНЕТ И КОНВЕРТАЦИЯ РУБЛЕЙ В DP ==================== -->
+    <section id="tab-cabinet" class="hidden space-y-8">
+      <!-- Профиль -->
+      <div class="blade-card p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div class="flex items-center gap-4">
+          <div class="w-16 h-16 bg-panelLight border border-red-500/60 flex items-center justify-center font-mono font-extrabold text-xl text-red-500">
+            BS-09
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-xl font-bold text-white">Crimson_Reaper</h2>
+              <span class="px-2 py-0.5 bg-red-600/20 border border-red-500/40 text-red-400 font-mono text-[10px] uppercase">BLADESTATE ID #409</span>
+            </div>
+            <div class="text-xs font-mono text-gray-400 mt-1">SocialClub: Reaper_BS • Ранг синдиката: 27</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4 border-t md:border-t-0 pt-4 md:pt-0 border-border font-mono">
+          <div>
+            <div class="text-[11px] text-gray-500">ЭВАКУАЦИЙ</div>
+            <div class="text-lg font-bold text-white">61.8%</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-gray-500">K/D В РЕЙДАХ</div>
+            <div class="text-lg font-bold text-red-400">2.74</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-gray-500">БАЛАНС DP</div>
+            <div id="cabinet-dp" class="text-lg font-bold text-red-500">1 250 DP</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Конвертер и история -->
+      <div class="grid lg:grid-cols-12 gap-6">
+        <!-- Конвертер Рубли -> DP -->
+        <div class="lg:col-span-7 blade-card p-6 sm:p-8 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+            <div>
+              <h3 class="text-lg font-bold text-white">Конвертация рублей в DP</h3>
+              <p class="text-xs text-gray-400 mt-0.5">Курс: <span class="font-mono text-red-400 font-bold">1 ₽ = 1 DP</span> + бонус за сумму пополнения</p>
+            </div>
+            <span class="font-mono text-xs px-2.5 py-1 bg-panelLight border border-red-500/30 text-red-300">АВТОВЫДАЧА RAGE</span>
+          </div>
+
+          <div class="space-y-3">
+            <div class="flex justify-between items-center">
+              <label for="rub-input" class="text-xs font-mono uppercase text-gray-400">Сумма в рублях (RUB)</label>
+              <span id="bonus-badge" class="text-xs font-mono px-2 py-0.5 bg-red-600/20 text-red-400 border border-red-500/40">
+                Бонус: +10% DP
+              </span>
+            </div>
+
+            <div class="relative">
+              <input
+                type="number"
+                id="rub-input"
+                value="1500"
+                min="50"
+                max="100000"
+                oninput="updateConverter(this.value)"
+                class="w-full bg-bg border border-border focus:border-red-500 outline-none px-4 py-3.5 font-mono text-2xl font-bold text-white"
+              />
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 font-mono text-red-400 font-bold">₽ RUB</span>
+            </div>
+
+            <input
+              type="range"
+              id="rub-slider"
+              min="100"
+              max="15000"
+              step="100"
+              value="1500"
+              oninput="updateConverter(this.value)"
+              class="w-full cursor-pointer"
+            />
+
+            <!-- Пресеты -->
+            <div class="grid grid-cols-4 gap-2 pt-1">
+              <button type="button" onclick="setPreset(500)" class="preset-btn py-2 bg-panelLight hover:border-red-500 border border-border font-mono text-xs text-gray-200 transition cursor-pointer">
+                500 ₽ <span class="text-red-400 block text-[10px]">+5%</span>
+              </button>
+              <button type="button" onclick="setPreset(1500)" class="preset-btn py-2 bg-panelLight hover:border-red-500 border border-red-500 font-mono text-xs text-white transition cursor-pointer">
+                1 500 ₽ <span class="text-red-400 block text-[10px]">+10%</span>
+              </button>
+              <button type="button" onclick="setPreset(3000)" class="preset-btn py-2 bg-panelLight hover:border-red-500 border border-border font-mono text-xs text-gray-200 transition cursor-pointer">
+                3 000 ₽ <span class="text-red-400 block text-[10px]">+15%</span>
+              </button>
+              <button type="button" onclick="setPreset(5000)" class="preset-btn py-2 bg-panelLight hover:border-red-500 border border-border font-mono text-xs text-gray-200 transition cursor-pointer">
+                5 000 ₽ <span class="text-red-400 block text-[10px]">+20%</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Расчёт -->
+          <div class="bg-bg border border-border p-4 space-y-2 font-mono text-sm">
+            <div class="flex justify-between text-gray-400">
+              <span>Базово (1₽ = 1 DP):</span>
+              <span id="calc-base">1 500 DP</span>
+            </div>
+            <div class="flex justify-between text-red-400">
+              <span>Бонус (<span id="calc-percent">10%</span>):</span>
+              <span id="calc-bonus">+150 DP</span>
+            </div>
+            <div class="border-t border-border pt-2 flex justify-between items-center text-base font-bold text-white">
+              <span>К ЗАЧИСЛЕНИЮ:</span>
+              <span id="calc-total" class="text-xl text-red-500">1 650 DP</span>
+            </div>
+          </div>
+
+          <!-- Способ оплаты -->
+          <div class="space-y-4">
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="selectMethod(this, 'СБП')" class="pay-method border border-red-500 bg-red-600/20 py-2.5 px-2 font-mono text-xs text-white text-center cursor-pointer">
+                СБП (QR)
+              </button>
+              <button type="button" onclick="selectMethod(this, 'Карта РФ')" class="pay-method border border-border bg-panelLight py-2.5 px-2 font-mono text-xs text-gray-400 hover:text-white text-center cursor-pointer">
+                Карты РФ
+              </button>
+              <button type="button" onclick="selectMethod(this, 'Крипто')" class="pay-method border border-border bg-panelLight py-2.5 px-2 font-mono text-xs text-gray-400 hover:text-white text-center cursor-pointer">
+                Крипто
+              </button>
+            </div>
+
+            <button type="button" onclick="openPaymentModal()" class="w-full py-4 bg-red-600 hover:bg-red-500 text-white font-mono font-bold text-sm uppercase tracking-wider transition cursor-pointer shadow-lg shadow-red-950/60">
+              ОПЛАТИТЬ <span id="btn-rub-text">1 500 ₽</span> → ПОЛУЧИТЬ <span id="btn-dp-text">1 650 DP</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Правая колонка -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="blade-card p-6 space-y-3">
+            <h4 class="font-mono text-xs uppercase text-red-400 font-bold">Активация промокода</h4>
+            <div class="flex gap-2">
+              <input id="promo-input" type="text" placeholder="Код: BLADE2026" class="flex-1 bg-bg border border-border px-3 py-2 font-mono text-sm text-white uppercase outline-none focus:border-red-500">
+              <button type="button" onclick="applyPromo()" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-mono text-xs font-bold transition cursor-pointer">
+                ПРИМЕНИТЬ
+              </button>
+            </div>
+            <p class="text-[11px] font-mono text-gray-500">Тестовый код: <button type="button" onclick="fillDemoPromo()" class="text-red-400 hover:underline cursor-pointer">BLADE2026</button> (+250 DP)</p>
+          </div>
+
+          <div class="blade-card p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h4 class="font-mono text-xs uppercase text-gray-300 font-bold">История операций</h4>
+              <button type="button" onclick="clearHistory()" class="text-[11px] font-mono text-gray-500 hover:text-red-400 cursor-pointer">
+                Очистить
+              </button>
+            </div>
+            <div id="tx-history" class="space-y-2.5 font-mono text-xs max-h-72 overflow-y-auto pr-1">
+              <div class="p-3 bg-bg border border-border flex justify-between items-center">
+                <div>
+                  <div class="text-white">Пополнение (1 000 ₽)</div>
+                  <div class="text-[10px] text-gray-500">BLADESTATE • СБП</div>
+                </div>
+                <span class="text-emerald-400 font-bold">+1 050 DP</span>
+              </div>
+              <div class="p-3 bg-bg border border-border flex justify-between items-center">
+                <div>
+                  <div class="text-white">Расширение схрона Lv.2</div>
+                  <div class="text-[10px] text-gray-500">BLADESTATE • Магазин</div>
+                </div>
+                <span class="text-red-400 font-bold">-800 DP</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ВКЛАДКА 3: МАГАЗИН ==================== -->
+    <section id="tab-shop" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-white">Магазин <span class="text-red-500">BLADESTATE</span></h2>
+          <p class="text-xs text-gray-400">Предметы и улучшения доставляются в защищённое хранилище персонажа в RAGE:MP.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2 font-mono text-xs">
+          <button type="button" onclick="filterShop('all', this)" class="shop-filter px-3 py-1.5 bg-red-600 text-white font-bold cursor-pointer">ВСЕ</button>
+          <button type="button" onclick="filterShop('stash', this)" class="shop-filter px-3 py-1.5 bg-panel border border-border text-gray-300 hover:border-red-500 cursor-pointer">СХРОН</button>
+          <button type="button" onclick="filterShop('pass', this)" class="shop-filter px-3 py-1.5 bg-panel border border-border text-gray-300 hover:border-red-500 cursor-pointer">ПРОПУСКИ</button>
+          <button type="button" onclick="filterShop('cosmetic', this)" class="shop-filter px-3 py-1.5 bg-panel border border-border text-gray-300 hover:border-red-500 cursor-pointer">СКИНЫ</button>
+        </div>
+      </div>
+
+      <div id="shop-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+  </main>
+
+  <!-- ПОДВАЛ -->
+  <footer class="border-t border-border bg-panel/70 py-5 px-4 text-xs font-mono text-gray-500">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div><span class="text-red-500 font-bold">BLADESTATE</span> • RAGE:MP Extraction Shooter</div>
+      <div class="flex items-center gap-4">
+        <button type="button" onclick="switchTab('home')" class="hover:text-white cursor-pointer">Главная</button>
+        <button type="button" onclick="switchTab('cabinet')" class="hover:text-white cursor-pointer">Кабинет</button>
+        <button type="button" onclick="switchTab('shop')" class="hover:text-white cursor-pointer">Магазин</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ ОПЛАТЫ -->
+  <div id="pay-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="blade-card max-w-md w-full p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-border pb-3">
+        <div class="font-mono text-xs uppercase text-red-400 font-bold">BLADESTATE // ПЛАТЁЖНЫЙ ШЛЮЗ</div>
+        <button type="button" onclick="closePaymentModal()" class="text-gray-400 hover:text-white font-mono text-sm cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-2 font-mono text-sm">
+        <div class="flex justify-between text-gray-400">
+          <span>Аккаунт:</span>
+          <span class="text-white">Crimson_Reaper (#409)</span>
+        </div>
+        <div class="flex justify-between text-gray-400">
+          <span>Способ оплаты:</span>
+          <span id="modal-method" class="text-red-400">СБП</span>
+        </div>
+        <div class="flex justify-between text-gray-400">
+          <span>Сумма к оплате:</span>
+          <span id="modal-rub" class="text-white font-bold">1 500 ₽</span>
+        </div>
+        <div class="flex justify-between text-gray-400 border-t border-border pt-2">
+          <span>Начислится на счёт:</span>
+          <span id="modal-dp" class="text-red-500 font-bold text-base">1 650 DP</span>
+        </div>
+      </div>
+
+      <div class="flex gap-3 pt-2">
+        <button type="button" onclick="closePaymentModal()" class="flex-1 py-2.5 bg-panelLight hover:bg-border border border-border font-mono text-xs uppercase text-gray-300 cursor-pointer">
+          Отмена
+        </button>
+        <button type="button" onclick="confirmPayment()" class="flex-1 py-2.5 bg-red-600 hover:bg-red-500 font-mono text-xs uppercase font-bold text-white cursor-pointer">
+          Подтвердить оплату
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-panel border-l-4 border-red-600 px-5 py-3.5 shadow-2xl font-mono text-xs text-white max-w-sm">
+    <div id="toast-title" class="font-bold text-red-400 uppercase">BLADESTATE</div>
+    <div id="toast-msg" class="text-gray-200 mt-1">Уведомление</div>
+  </div>
+
+  <script>
+    let userDP = 1250;
+    let currentCalculatedDP = 1650;
+    let currentRubAmount = 1500;
+    let selectedPaymentMethod = 'СБП';
+    let currentShopFilter = 'all';
+
+    const shopItems = [
+      {
+        id: 1,
+        category: 'stash',
+        tag: 'СКЛАД // УЛУЧШЕНИЕ',
+        name: 'Схрон BladeState (+120 слотов)',
+        desc: 'Постоянно расширяет вместимость основного склада бойца в убежище.',
+        price: 900
+      },
+      {
+        id: 2,
+        category: 'stash',
+        tag: 'ЗАЩИТА ЛУТА',
+        name: 'Контейнер «Алый Щит» (3x3)',
+        desc: 'Содержимое контейнера сохраняется при гибели в рейде.',
+        price: 1800
+      },
+      {
+        id: 3,
+        category: 'pass',
+        tag: 'СЕЗОН 01 // BLADESTATE',
+        name: 'Боевой пропуск «Красный Прилив»',
+        desc: '60 уровней наград: уникальные чертежи, камуфляжи и значки.',
+        price: 1200
+      },
+      {
+        id: 4,
+        category: 'pass',
+        tag: '30 ДНЕЙ',
+        name: 'Контракт «Авангард»',
+        desc: 'Сниженная комиссия на рынке и ускоренный крафт в убежище.',
+        price: 750
+      },
+      {
+        id: 5,
+        category: 'cosmetic',
+        tag: 'КАМУФЛЯЖ ОРУЖИЯ',
+        name: 'Окрас «Багровый Разлом»',
+        desc: 'Фирменный чёрно-красный камуфляж BladeState для штурмовых винтовок.',
+        price: 450
+      },
+      {
+        id: 6,
+        category: 'cosmetic',
+        tag: 'ОБРАЗ БОЙЦА',
+        name: 'Комплект «Охотник Зоны»',
+        desc: 'Визуальный комплект экипировки в стиле BladeState.',
+        price: 650
+      }
+    ];
+
+    function switchTab(tabName) {
+      ['home', 'cabinet', 'shop'].forEach(t => {
+        document.getElementById('tab-' + t).classList.add('hidden');
+        const btn = document.getElementById('nav-' + t);
+        if (btn) {
+          btn.classList.remove('bg-red-600', 'text-white', 'font-bold');
+          btn.classList.add('text-gray-400');
+        }
+        const mobBtn = document.getElementById('mob-' + t);
+        if (mobBtn) {
+          mobBtn.classList.remove('bg-red-600', 'text-white', 'font-bold');
+          mobBtn.classList.add('text-gray-300');
+        }
+      });
+
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+
+      const activeBtn = document.getElementById('nav-' + tabName);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-red-600', 'text-white', 'font-bold');
+        activeBtn.classList.remove('text-gray-400');
+      }
+
+      const activeMobBtn = document.getElementById('mob-' + tabName);
+      if (activeMobBtn) {
+        activeMobBtn.classList.add('bg-red-600', 'text-white', 'font-bold');
+        activeMobBtn.classList.remove('text-gray-300');
+      }
+    }
+
+    function copyServerIp() {
+      const ip = 'play.bladestate.ru:22005';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ip).catch(() => {});
+      }
+      showToast('IP СКОПИРОВАН', `Адрес сервера BladeState: ${ip}`);
+    }
+
+    function handleConnectClick() {
+      showToast('ЗАПУСК RAGE:MP', 'Подключение к play.bladestate.ru:22005...');
+    }
+
+    function getBonusPercent(rub) {
+      if (rub >= 5000) return 20;
+      if (rub >= 3000) return 15;
+      if (rub >= 1500) return 10;
+      if (rub >= 500) return 5;
+      return 0;
+    }
+
+    function updateConverter(val) {
+      let rub = parseInt(val, 10);
+      if (Number.isNaN(rub) || rub < 0) rub = 0;
+      currentRubAmount = rub;
+
+      document.getElementById('rub-input').value = rub;
+      document.getElementById('rub-slider').value = Math.min(rub, 15000);
+
+      const bonusPercent = getBonusPercent(rub);
+      const baseDP = rub;
+      const bonusDP = Math.floor(baseDP * (bonusPercent / 100));
+      const totalDP = baseDP + bonusDP;
+      currentCalculatedDP = totalDP;
+
+      document.getElementById('bonus-badge').textContent = `Бонус: +${bonusPercent}% DP`;
+      document.getElementById('calc-base').textContent = `${baseDP.toLocaleString('ru-RU')} DP`;
+      document.getElementById('calc-percent').textContent = `${bonusPercent}%`;
+      document.getElementById('calc-bonus').textContent = `+${bonusDP.toLocaleString('ru-RU')} DP`;
+      document.getElementById('calc-total').textContent = `${totalDP.toLocaleString('ru-RU')} DP`;
+      document.getElementById('btn-rub-text').textContent = `${rub.toLocaleString('ru-RU')} ₽`;
+      document.getElementById('btn-dp-text').textContent = `${totalDP.toLocaleString('ru-RU')} DP`;
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const match = parseInt(btn.textContent.replace(/\s+/g, ''), 10) === rub;
+        btn.classList.toggle('border-red-500', match);
+        btn.classList.toggle('text-white', match);
+        btn.classList.toggle('border-border', !match);
+        btn.classList.toggle('text-gray-200', !match);
+      });
+    }
+
+    function setPreset(rub) {
+      updateConverter(rub);
+    }
+
+    function selectMethod(el, methodName) {
+      selectedPaymentMethod = methodName;
+      document.querySelectorAll('.pay-method').forEach(btn => {
+        btn.classList.remove('border-red-500', 'bg-red-600/20', 'text-white');
+        btn.classList.add('border-border', 'bg-panelLight', 'text-gray-400');
+      });
+      el.classList.add('border-red-500', 'bg-red-600/20', 'text-white');
+      el.classList.remove('border-border', 'bg-panelLight', 'text-gray-400');
+    }
+
+    function openPaymentModal() {
+      if (currentRubAmount < 50) {
+        showToast('МИНИМУМ 50 ₽', 'Введите сумму пополнения не меньше 50 ₽.');
+        return;
+      }
+      document.getElementById('modal-method').textContent = selectedPaymentMethod;
+      document.getElementById('modal-rub').textContent = `${currentRubAmount.toLocaleString('ru-RU')} ₽`;
+      document.getElementById('modal-dp').textContent = `${currentCalculatedDP.toLocaleString('ru-RU')} DP`;
+      document.getElementById('pay-modal').classList.remove('hidden');
+    }
+
+    function closePaymentModal() {
+      document.getElementById('pay-modal').classList.add('hidden');
+    }
+
+    function confirmPayment() {
+      userDP += currentCalculatedDP;
+      refreshBalanceUI();
+      addTransaction(
+        `Пополнение (${currentRubAmount.toLocaleString('ru-RU')} ₽ • ${selectedPaymentMethod})`,
+        `+${currentCalculatedDP.toLocaleString('ru-RU')} DP`,
+        true
+      );
+      closePaymentModal();
+      showToast('DP ЗАЧИСЛЕНЫ', `На баланс BladeState добавлено ${currentCalculatedDP.toLocaleString('ru-RU')} DP.`);
+    }
+
+    function refreshBalanceUI() {
+      const formatted = `${userDP.toLocaleString('ru-RU')} DP`;
+      document.getElementById('header-dp').textContent = formatted;
+      document.getElementById('cabinet-dp').textContent = formatted;
+      renderShop(currentShopFilter);
+    }
+
+    function fillDemoPromo() {
+      document.getElementById('promo-input').value = 'BLADE2026';
+      applyPromo();
+    }
+
+    function applyPromo() {
+      const input = document.getElementById('promo-input');
+      const code = input.value.trim().toUpperCase();
+      if (!code) {
+        showToast('ПУСТОЕ ПОЛЕ', 'Введите промокод перед отправкой.');
+        return;
+      }
+      if (code === 'BLADE2026' || code === 'EXTRACT2026') {
+        userDP += 250;
+        refreshBalanceUI();
+        addTransaction(`Промокод ${code}`, '+250 DP', true);
+        showToast('КОД АКТИВИРОВАН', 'Начислено 250 бонусных DP.');
+        input.value = '';
+      } else {
+        showToast('НЕВЕРНЫЙ КОД', 'Попробуйте промокод BLADE2026.');
+      }
+    }
+
+    function addTransaction(title, amountText, isPositive) {
+      const container = document.getElementById('tx-history');
+      const div = document.createElement('div');
+      div.className = 'p-3 bg-bg border border-border flex justify-between items-center';
+      div.innerHTML = `
+        <div>
+          <div class="text-white">${title}</div>
+          <div class="text-[10px] text-gray-500">BLADESTATE • Только что</div>
+        </div>
+        <span class="${isPositive ? 'text-emerald-400' : 'text-red-400'} font-bold">${amountText}</span>
+      `;
+      container.prepend(div);
+    }
+
+    function clearHistory() {
+      document.getElementById('tx-history').innerHTML = `
+        <div class="p-3 bg-bg border border-border text-gray-500 text-center">
+          История операций очищена
+        </div>
+      `;
+      showToast('ИСТОРИЯ ОЧИЩЕНА', 'Журнал транзакций в интерфейсе сброшен.');
+    }
+
+    function renderShop(filter = 'all') {
+      currentShopFilter = filter;
+      const grid = document.getElementById('shop-grid');
+      grid.innerHTML = '';
+
+      const filtered = filter === 'all' ? shopItems : shopItems.filter(i => i.category === filter);
+
+      filtered.forEach(item => {
+        const canAfford = userDP >= item.price;
+        const card = document.createElement('div');
+        card.className = 'blade-card p-6 flex flex-col justify-between space-y-5';
+        card.innerHTML = `
+          <div class="space-y-2">
+            <div class="font-mono text-[10px] tracking-widest text-red-400 uppercase">${item.tag}</div>
+            <h3 class="text-lg font-bold text-white">${item.name}</h3>
+            <p class="text-xs text-gray-400 leading-relaxed">${item.desc}</p>
+          </div>
+          <div class="pt-4 border-t border-border flex items-center justify-between gap-2">
+            <div class="font-mono font-bold text-lg text-white">
+              ${item.price.toLocaleString('ru-RU')} <span class="text-red-500 text-sm">DP</span>
+            </div>
+            <button type="button" onclick="buyItem(${item.id})" class="px-4 py-2 ${canAfford ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-panelLight hover:border-red-500 border border-border text-red-300'} font-mono font-bold text-xs uppercase transition cursor-pointer">
+              ${canAfford ? 'КУПИТЬ' : 'НУЖНО DP'}
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function filterShop(category, btn) {
+      document.querySelectorAll('.shop-filter').forEach(b => {
+        b.classList.remove('bg-red-600', 'text-white', 'font-bold');
+        b.classList.add('bg-panel', 'border', 'border-border', 'text-gray-300');
+      });
+      btn.classList.add('bg-red-600', 'text-white', 'font-bold');
+      btn.classList.remove('bg-panel', 'text-gray-300');
+      renderShop(category);
+    }
+
+    function buyItem(id) {
+      const item = shopItems.find(i => i.id === id);
+      if (!item) return;
+
+      if (userDP < item.price) {
+        const need = item.price - userDP;
+        showToast('НЕ ХВАТАЕТ DP', `Нужно ещё ${need.toLocaleString('ru-RU')} DP. Открыт конвертер рублей в DP.`);
+        switchTab('cabinet');
+        updateConverter(Math.max(50, need));
+        return;
+      }
+
+      userDP -= item.price;
+      refreshBalanceUI();
+      addTransaction(`Покупка: ${item.name}`, `-${item.price.toLocaleString('ru-RU')} DP`, false);
+      showToast('ДОСТАВЛЕНО В СКЛАД', `«${item.name}» отправлен на аккаунт в BladeState.`);
+    }
+
+    let toastTimeout;
+    function showToast(title, msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-title').textContent = title;
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3800);
+    }
+
+    updateConverter(1500);
+    renderShop('all');
+  </script>
+</body>
+</html>
